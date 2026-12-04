@@ -1,5 +1,5 @@
-import {fitsSlot} from './insights.mjs?v=9a469b449e9e';
-import {record} from './engine.mjs?v=9a469b449e9e';
+import {fitsSlot} from './insights.mjs?v=1f2a2f329ba6';
+import {record} from './engine.mjs?v=1f2a2f329ba6';
 const cache=new WeakMap();
 export function lineupManagerLeaders(standings){
   if(!standings.complete)return null;

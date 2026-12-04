@@ -1,6 +1,17 @@
-import {seasonInsights} from './insights.mjs?v=9a469b449e9e';
-import {manager} from './identity.mjs?v=9a469b449e9e';
-import {scheduleLuckBreakdown} from './luck-model.mjs?v=9a469b449e9e';
+import {mean,seasonInsights} from './insights.mjs?v=1f2a2f329ba6';
+import {manager} from './identity.mjs?v=1f2a2f329ba6';
+import {scheduleLuckBreakdown} from './luck-model.mjs?v=1f2a2f329ba6';
+
+export function recentScoring(league){
+  const weeks=league.weeks.slice(-3),previous=league.weeks.slice(-6,-3);
+  const hasPrevious=previous.length===3;
+  const rows=league.teams.map(team=>{
+    const averageFor=period=>mean(period.map(({week})=>league.scores[week][team.id]))/100;
+    const recent=averageFor(weeks);
+    return {team,recent,season:team.pf/league.weeksPlayed,change:hasPrevious?recent-averageFor(previous):null};
+  }).sort((a,b)=>b.recent-a.recent||b.season-a.season||manager(a.team).localeCompare(manager(b.team)));
+  return {weeks,previous:hasPrevious?previous:[],rows};
+}
 
 export function chartPreset(league,preset){
   if(preset==='everyone')return {type:'trend',primary:'everyone',comparison:'none',mode:'weekly'};

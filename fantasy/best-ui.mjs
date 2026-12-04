@@ -1,6 +1,6 @@
-import {perfectStandings} from './best-lineups.mjs?v=9a469b449e9e';
-import {recordText} from './engine.mjs?v=9a469b449e9e';
-import {esc,manager} from './identity.mjs?v=9a469b449e9e';
+import {perfectStandings} from './best-lineups.mjs?v=1f2a2f329ba6';
+import {recordText} from './engine.mjs?v=1f2a2f329ba6';
+import {esc,manager} from './identity.mjs?v=1f2a2f329ba6';
 
 const points=cents=>(cents/100).toFixed(2);
 const outcome=value=>value>0?'Win':value<0?'Loss':'Tie';

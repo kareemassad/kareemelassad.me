@@ -1,15 +1,20 @@
-import seed from './data.mjs?v=9a469b449e9e';
-import {API_BASE} from './config.mjs?v=9a469b449e9e';
-import {createLeague,record,recordText} from './engine.mjs?v=9a469b449e9e';
-import {mountCharts} from './charts.mjs?v=9a469b449e9e';
-import {mountBestLineups} from './best-ui.mjs?v=9a469b449e9e';
-import {teamIdentity,manager,fullName,enablePhotoFallback} from './identity.mjs?v=9a469b449e9e';
-import {mountNavigation} from './navigation.mjs?v=9a469b449e9e';
-import {mountScheduleLuck} from './luck-ui.mjs?v=9a469b449e9e';
-import {mountLeagueHistory} from './league-history-ui.mjs?v=9a469b449e9e';
-import {scheduleComparison,pickSchedule} from './schedule-focus.mjs?v=9a469b449e9e';
+import {mountOverview} from './overview.mjs?v=1f2a2f329ba6';
+import seed from './data.mjs?v=1f2a2f329ba6';
+import {API_BASE} from './config.mjs?v=1f2a2f329ba6';
+import {createLeague,record,recordText} from './engine.mjs?v=1f2a2f329ba6';
+import {mountCharts} from './charts.mjs?v=1f2a2f329ba6';
+import {mountBestLineups} from './best-ui.mjs?v=1f2a2f329ba6';
+import {teamIdentity,manager,fullName,enablePhotoFallback} from './identity.mjs?v=1f2a2f329ba6';
+import {mountNavigation} from './navigation.mjs?v=1f2a2f329ba6';
+import {mountScheduleLuck} from './luck-ui.mjs?v=1f2a2f329ba6';
+import {mountLeagueHistory} from './league-history-ui.mjs?v=1f2a2f329ba6';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let requestedSeason=new URLSearchParams(location.search).get('season')||seed.season,loadSequence=0,archives={};
+function seasonFromLocation(){
+  const [view,query]=location.hash.split('?');
+  const year=view==='#history'?new URLSearchParams(query).get('years'):null;
+  return /^\d{4}$/.test(year||'')?year:new URLSearchParams(location.search).get('season')||seed.season;
+}
+let requestedSeason=seasonFromLocation(),loadSequence=0,archives={};
 let league=createLeague(seed),order='standings',mode='record',selected=null,priorFocus=null;
 const fmt=n=>(n/100).toFixed(2),sign=n=>Math.abs(n)<.00001?'0':`${n>0?'+':'−'}${Math.abs(n).toFixed(Number.isInteger(n)?0:2)}`;
 const color=(n,total=league.weeksPlayed)=>{const t=Math.max(0,Math.min(1,n/Math.max(1,total))),ends=t<.5?[[230,200,186],[244,246,233]]:[[244,246,233],[120,177,141]],f=t<.5?t*2:(t-.5)*2;return `rgb(${ends[0].map((x,k)=>Math.round(x+(ends[1][k]-x)*f)).join(',')})`;};
@@ -31,44 +36,81 @@ document.addEventListener('click',event=>{
 });
 function renderLuck(){luck.render();}
 function renderScores(){const weeks=$('#score-window').value==='latest'?league.weeks.slice(-3):$('#score-window').value==='recent'?league.weeks.slice(-7):league.weeks,all=Object.values(league.scores).flatMap(s=>Object.values(s)),lo=Math.min(...all),hi=Math.max(...all);$('#score-table').style.setProperty('--score-week-count',weeks.length);$('#score-table').style.minWidth=`${280+weeks.length*78}px`;$('#score-table').innerHTML=`<caption class="sr-only">Weekly scores. Outlined cells won the actual matchup. Totals include every completed regular-season week.</caption><thead><tr><th scope="col">TEAM</th>${weeks.map(({week})=>`<th scope="col">WK ${week}</th>`).join('')}<th scope="col">TOTAL</th><th scope="col">AVG</th></tr></thead><tbody>${ordered().map(t=>`<tr><th scope="row">${teamIdentity(t,{meta:recordText(t.actual)})}<span class="mobile-score-meta"><small>${recordText(t.actual)} · ${(t.pf/league.weeksPlayed).toFixed(1)} avg</small><small>${t.pf.toFixed(1)} season pts</small></span></th>${weeks.map(({week})=>{const score=league.scores[week][t.id],win=score>league.scores[week][league.opponents[week][t.id]];return `<td class="${win?'won':''}" style="background:${color(hi===lo?.5:(score-lo)/(hi-lo),1)}" title="Week ${week}: ${fmt(score)} points, ${win?'won':'did not win'} actual matchup">${fmt(score)}</td>`}).join('')}<td class="total">${t.pf.toFixed(2)}</td><td class="total">${(t.pf/league.weeksPlayed).toFixed(2)}</td></tr>`).join('')}</tbody>`;}
-let focusSeason=null,focusPerson=null,schedulePerson=null,focusTouched=false;
-function renderFocus(){
-  const teamSelect=$('#focus-team'),scheduleSelect=$('#focus-schedule'),newSeason=focusSeason!==league.season;
-  let teamId=teamSelect.value,scheduleId=scheduleSelect.value;
-  const params=location.hash.startsWith('#report?')?new URLSearchParams(location.hash.split('?')[1]):null;
-  if(!focusTouched){teamId=league.teams[0].id;scheduleId=teamId;}
-  else if(newSeason){teamId=(league.teams.find(t=>t.personId===focusPerson)||league.teams[0]).id;scheduleId=(league.teams.find(t=>t.personId===schedulePerson)||league.byId[teamId]).id;}
-  if(params&&league.byId[params.get('team')]&&league.byId[params.get('schedule')]){teamId=params.get('team');scheduleId=params.get('schedule');focusTouched=true;}
-  for(const [select,value] of [[teamSelect,teamId],[scheduleSelect,scheduleId]]){select.innerHTML=league.teams.map(t=>`<option value="${t.id}" title="${esc(t.name)}">${esc(manager(t))}</option>`).join('');select.value=String(value);}
-  const d=scheduleComparison(league,teamSelect.value,scheduleSelect.value);if(!d)return;
-  focusSeason=league.season;focusPerson=d.team.personId;schedulePerson=d.schedule.personId;
-  $('#focus-result').innerHTML=`<div class="record-side"><span>${esc(manager(d.team))} · actual</span><strong>${recordText(d.actual)}</strong></div><div class="record-side"><span>With ${d.team.id===d.schedule.id?'their own':esc(manager(d.schedule))+'’s'} schedule</span><strong>${recordText(d.replay)}</strong></div><p class="comparison-verdict">${d.delta===0?'The same win total.':sign(d.delta)+' '+(Math.abs(d.delta)===1?'win':'wins')+' compared with actual.'}<small>${d.flips} ${d.flips===1?'week changes':'weeks change'} result.</small></p>`;
-  $('#focus-rivalry').hidden=d.team.id===d.schedule.id;$('#focus-rivalry').href=`#history?view=headtohead&years=all&manager=${encodeURIComponent(d.team.personId)}&opponent=${encodeURIComponent(d.schedule.personId)}`;
-  $('#focus-note').textContent=`Weeks ${league.weeks[0].week}–${league.weeks.at(-1).week}. Scores stay in their original week. Their original head-to-head matchup stays intact. Shortcuts compare the schedules available in this season.`;
-}
-function shareFocusState(){const url=new URL(location.href);url.hash='report?'+new URLSearchParams({team:$('#focus-team').value,schedule:$('#focus-schedule').value});history.replaceState(null,'',url);}
-async function copyFocus(){const url=new URL(location.href);url.searchParams.set('season',league.season);url.hash='swap='+$('#focus-team').value+','+$('#focus-schedule').value;try{await navigator.clipboard.writeText(url.href);toast('Comparison link copied.');}catch{toast('Open See each week and copy the address-bar URL.');}}
 function renderSourceCheck(){
   const differences=league.archived?league.reconciliation?.differences||[]:[];
   $('#source-note').hidden=!differences.length;$('#source-check').hidden=!differences.length;
   $('#source-note').textContent=differences.length?`${league.season} comparisons use Sleeper’s weekly matchup scores. Win-loss records match its season standings. Some saved season point totals differ.`:'';
   $('#source-totals').innerHTML=differences.flatMap(d=>[['Scored',d.weeklyPointsFor,d.savedPointsFor],['Allowed',d.weeklyPointsAgainst,d.savedPointsAgainst]].filter(([,weekly,saved])=>Math.abs(Math.round(weekly*100)-Math.round(saved*100))>1).map(([label,weekly,saved])=>`<tr><th scope="row">${teamIdentity(league.byId[d.id],{badge:false})}</th><td>${label}</td><td>${weekly.toFixed(2)}</td><td>${saved.toFixed(2)}</td></tr>`)).join('');
-  $('#update-frequency').hidden=!!league.archived||!!league.seasonComplete;
 }
-function render(){historyView.render();renderSourceCheck();renderFocus();renderMatrix();renderLuck();renderScores();best.render();charts.render();$('#schedule-title').textContent=`${league.season} ${league.archived?'season archive':'current season'}`;$('#schedule-loading').hidden=true;$('#schedule-grid').hidden=false;$('#report').setAttribute('aria-busy','false');const end=league.weeks.at(-1).week,last=league.regularSeasonEnd??14;$('#coverage').textContent=`Week ${end} / ${last} · ${league.teams.length} teams`;$('#season-label').textContent=document.body.dataset.view==='history'?'LEAGUE RECORDS':`${league.season} · LEAGUE REPORT`;}
+const overview=mountOverview(()=>league,id=>luck.inspect(id,'overview'));
+function render(){document.body.dataset.season=String(league.season);overview.render();historyView.render();renderSourceCheck();renderMatrix();renderLuck();renderScores();best.render();charts.render();$('#schedule-title').textContent=`${league.season} ${league.archived?'season archive':'current season'}`;$('#schedule-loading').hidden=true;$('#schedule-grid').hidden=false;$('#report').setAttribute('aria-busy','false');document.body.dataset.weeks=String(league.weeksPlayed);document.body.dataset.teams=String(league.teams.length);}
 async function loadSeasons(){
-  try{const saved=await import('./history.mjs?v=9a469b449e9e');archives=saved.default;const data={current:seed.season,seasons:[seed.season,...Object.keys(archives).sort((a,b)=>Number(b)-Number(a))],unavailable:saved.unavailable};$('#season').innerHTML=data.seasons.map(year=>`<option value="${esc(year)}">${esc(year)}${year===data.current?' · Current':' · Archive'}</option>`).join('');$('#archive-note').hidden=!data.unavailable?.length;$('#archive-coverage').textContent=(data.unavailable||[]).map(item=>`${item.season} is unavailable: ${item.reason}`).join(' ');$('#season').value=data.seasons.includes(requestedSeason)?requestedSeason:data.current;}catch(error){$('#archive-note').hidden=false;$('#archive-note').open=true;$('#archive-coverage').textContent='Historical seasons could not be loaded. Reload this page to try again.';console.warn('Historical season loading failed.',error);}
+  try{const saved=await import('./history.mjs?v=1f2a2f329ba6');archives=saved.default;const data={current:seed.season,seasons:[seed.season,...Object.keys(archives).sort((a,b)=>Number(b)-Number(a))],unavailable:saved.unavailable};$('#season').innerHTML='<option value="all">All seasons</option>'+data.seasons.map(year=>`<option value="${esc(year)}">${esc(year)}${year===data.current?' · Current':' · Archive'}</option>`).join('');$('#archive-note').hidden=!data.unavailable?.length;$('#archive-coverage').textContent=(data.unavailable||[]).map(item=>`${item.season} is unavailable: ${item.reason}`).join(' ');$('#season').value=data.seasons.includes(requestedSeason)?requestedSeason:data.current;}catch(error){$('#archive-note').hidden=false;$('#archive-note').open=true;$('#archive-coverage').textContent='Historical seasons could not be loaded. Reload this page to try again.';console.warn('Historical season loading failed.',error);}
 }
-function syncDisplayedSeason(){const url=new URL(location.href);url.searchParams.set('season',league.season);history.replaceState(null,'',url);$('#season').value=league.season;}
-async function loadData(){const sequence=++loadSequence;$('#retry-update').disabled=true;
-try{let data;if(requestedSeason===seed.season){const response=await fetch(API_BASE+'/api/league',{cache:'no-store'});if(!response.ok)throw new Error('Saved report unavailable');data=await response.json();}else data=archives[requestedSeason];if(!data?.weeks?.length||!data.teams?.length||data.season!==requestedSeason)throw new Error('Incomplete saved report');if(sequence!==loadSequence)return;league=createLeague(data);if(data.season===seed.season)historyView.setCurrent(data);syncDisplayedSeason();render();$('#load-error').hidden=true;readHash();if(league.archived)return;const status=await fetch(API_BASE+'/api/update-status',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);if(sequence!==loadSequence)return;if(status?.ok===false){$('#load-error').textContent='The latest refresh did not finish. Showing the last verified results.';$('#load-error').hidden=false;}}catch{if(sequence!==loadSequence)return;syncDisplayedSeason();$('#load-error').textContent=`Could not load ${requestedSeason}. Showing ${league.season}, through Week ${league.weeks.at(-1).week}. Select Retry to load it again.`;$('#load-error').hidden=false;render();}finally{if(sequence===loadSequence)$('#retry-update').disabled=false;}}
+function syncDisplayedSeason(){const url=new URL(location.href);url.searchParams.set('season',league.season);history.replaceState(null,'',url);$('#season').value=location.hash.startsWith('#history')?(new URLSearchParams(location.hash.split('?')[1]).get('years')||'all'):league.season;}
+function setSeasonPending(pending){
+  document.body.toggleAttribute('data-season-pending',pending);
+  $('#season-loading').hidden=!pending;
+  $('#share').disabled=pending;
+}
+async function loadData(){
+  const sequence=++loadSequence,year=requestedSeason;
+  $('#retry-update').disabled=true;
+  setSeasonPending(year!==league.season);
+  try{
+    let data=archives[year];
+    if(year===seed.season){
+      const response=await fetch(API_BASE+'/api/league',{cache:'no-store'});
+      if(!response.ok)throw new Error('Saved report unavailable');
+      data=await response.json();
+    }
+    if(sequence!==loadSequence)return;
+    if(!data?.weeks?.length||!data.teams?.length||data.season!==year)throw new Error('Incomplete saved report');
+    league=createLeague(data);
+    if(year===seed.season)historyView.setCurrent(data);
+    syncDisplayedSeason();setSeasonPending(false);render();$('#load-error').hidden=true;readHash();
+    if(league.archived)return;
+    const status=await fetch(API_BASE+'/api/update-status',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+    if(sequence===loadSequence&&status?.ok===false){
+      $('#load-error').textContent='The latest refresh did not finish. Showing the last verified results.';
+      $('#load-error').hidden=false;
+    }
+  }catch{
+    if(sequence!==loadSequence)return;
+    syncDisplayedSeason();setSeasonPending(false);
+    $('#load-error').textContent=`Could not load ${year}. Showing ${league.season}, through Week ${league.weeks.at(-1).week}. Select Retry to load it again.`;
+    $('#load-error').hidden=false;render();
+  }finally{
+    if(sequence===loadSequence)$('#retry-update').disabled=false;
+  }
+}
+function restoreRoute(){
+  const year=seasonFromLocation();
+  if(year!==requestedSeason){
+    requestedSeason=year;
+    if(year!==league.season){void loadData();return;}
+    // A history entry can restore the displayed season while a fetch is still pending.
+    ++loadSequence;
+    setSeasonPending(false);
+    $('#retry-update').disabled=false;
+  }
+  if(year===league.season)readHash();
+}
 $('#retry-update').addEventListener('click',loadData);
-$('#season').addEventListener('change',async e=>{requestedSeason=e.target.value;if(location.hash.startsWith('#report?'))history.replaceState(null,'',location.pathname+location.search+'#report');for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();await loadData();});
-for(const id of ['focus-team','focus-schedule'])$('#'+id).addEventListener('change',()=>{focusTouched=true;shareFocusState();renderFocus();});
-$('.schedule-shortcuts').addEventListener('click',e=>{const button=e.target.closest('[data-schedule-choice]');if(!button)return;$('#focus-schedule').value=pickSchedule(league,$('#focus-team').value,button.dataset.scheduleChoice);focusTouched=true;shareFocusState();renderFocus();});
-$('#copy-focus').addEventListener('click',copyFocus);
+$('#season').addEventListener('change',async e=>{
+  const scope=e.target.value;
+  for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close();
+  if(scope==='all'){
+    const view=document.body.dataset.view==='luck'?'luck':location.hash.startsWith('#history')?(new URLSearchParams(location.hash.split('?')[1]).get('view')||'records'):'records';
+    location.hash='history?'+new URLSearchParams({view,years:'all'});return;
+  }
+  requestedSeason=scope;
+  if(location.hash.startsWith('#history')){
+    const params=new URLSearchParams(location.hash.split('?')[1]);params.set('years',scope);params.delete('manager');params.delete('opponent');location.hash='history?'+params;
+  }else if(location.hash.startsWith('#report?'))history.replaceState(null,'',location.pathname+location.search+'#report');
+  await loadData();navigation.sync();
+});
 $('.skip-link').addEventListener('click',e=>{e.preventDefault();$('#main-content').focus();$('#main-content').scrollIntoView({block:'start'});});
-$('#focus-details').addEventListener('click',()=>showSwap($('#focus-team').value,$('#focus-schedule').value));
 function showSwap(team,schedule,fromLink=false,highlightWeek=null){team=Number(team);schedule=Number(schedule);if(!league.byId[team]||!league.byId[schedule])return;selected={team,schedule};if(!$('#detail').open)priorFocus=document.activeElement;const t=league.byId[team],s=league.byId[schedule],weeks=league.replay(team,schedule),r=record(weeks.map(w=>w.result)),delta=r.w+r.t*.5-t.actual.w-t.actual.t*.5,flips=weeks.filter(w=>w.result!==w.actualResult).length;
 const actualWeek=team===schedule?weeks.find(w=>w.week===Number(highlightWeek)):null,rows=actualWeek?[actualWeek]:weeks;
 const summary=actualWeek?`<div><small>${league.season} · Week ${actualWeek.week}</small><strong>${fmt(actualWeek.score)}</strong></div><p>vs <b>${fmt(actualWeek.against)}</b><br>${actualWeek.result===0?'Tied':(actualWeek.result>0?'Won':'Lost')+' by '+fmt(Math.abs(actualWeek.score-actualWeek.against))+' points'}</p>`:`<div><small>${team===schedule?'ACTUAL':'REPLAYED'} RECORD</small><strong>${recordText(r)}</strong></div><p>Actual: <b>${recordText(t.actual)}</b><br>${delta===0?'Same win total':`<b>${sign(delta)} ${Math.abs(delta)===1?'win':'wins'}</b> vs actual`}<br>${flips} ${flips===1?'week flips':'weeks flip'}</p>`;
@@ -93,9 +135,9 @@ async function downloadGraphic(){
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob){toast('Could not create the graphic. Please try again.');return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`wg-${league.season}-weeks-${league.weeks[0].week}-${league.weeks.at(-1).week}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
 $('#matrix').addEventListener('click',e=>{const b=e.target.closest('[data-team]');if(b)showSwap(b.dataset.team,b.dataset.schedule);});$('#mode').addEventListener('change',e=>{mode=e.target.value;renderMatrix();});$('#sort').addEventListener('change',e=>{order=e.target.value;renderMatrix();renderScores();});$('#score-window').addEventListener('change',()=>{scoreWindowTouched=true;renderScores();});$('#share').addEventListener('click',copyLink);$('#download').addEventListener('click',downloadGraphic);$('#close-dialog').addEventListener('click',closeDialog);$('#detail').addEventListener('cancel',e=>{e.preventDefault();closeDialog();});$('#detail').addEventListener('click',e=>{if(e.target===$('#detail')){const r=$('#detail').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
-function readHash(){const m=location.hash.match(/^#swap=(\d+),(\d+)(?:&week=(\d+))?$/);if(m)showSwap(m[1],m[2],true,m[3]);if(location.hash.startsWith('#report?'))renderFocus();best.readHash();luck.readHash();historyView.readHash();}
+function readHash(){const m=location.hash.match(/^#swap=(\d+),(\d+)(?:&week=(\d+))?$/);if(m)showSwap(m[1],m[2],true,m[3]);if(location.hash.startsWith('#report?')){const params=new URLSearchParams(location.hash.split('?')[1]);if(params.has('team')&&params.has('schedule'))showSwap(params.get('team'),params.get('schedule'));}best.readHash();luck.readHash();historyView.readHash();}
 const phoneQuery=matchMedia('(max-width:650px)');let scoreWindowTouched=false;if(phoneQuery.matches)$('#score-window').value='latest';phoneQuery.addEventListener('change',e=>{if(!scoreWindowTouched){$('#score-window').value=e.matches?'latest':'all';renderScores();}});
 enablePhotoFallback();
 const best=mountBestLineups(()=>league,toast),charts=mountCharts(()=>league,toast),luck=mountScheduleLuck(()=>league,toast);
 const historyView=mountLeagueHistory(()=>archives,seed.season);
-const navigation=mountNavigation(view=>{charts.render();historyView.setVisible(view==='history');$('#season-label').textContent=view==='history'?'LEAGUE RECORDS':`${league.season} · LEAGUE REPORT`;});await loadSeasons();await loadData();readHash();window.addEventListener('hashchange',readHash);const poll=setInterval(()=>{if(document.visibilityState==='visible'&&!$('#detail').open&&!$('#best-dialog').open&&!$('#luck-dialog').open){if(document.body.dataset.view==='history')historyView.refresh();else loadData();}},300000);window.addEventListener('pagehide',()=>clearInterval(poll));
+const navigation=mountNavigation(view=>{charts.render();historyView.setVisible(view==='history');},seed.season);await loadSeasons();await loadData();navigation.sync();readHash();window.addEventListener('hashchange',restoreRoute);window.addEventListener('popstate',restoreRoute);const poll=setInterval(()=>{if(document.visibilityState==='visible'&&!$('#detail').open&&!$('#best-dialog').open&&!$('#luck-dialog').open){if(document.body.dataset.view==='history')historyView.refresh();else loadData();}},300000);window.addEventListener('pagehide',()=>clearInterval(poll));

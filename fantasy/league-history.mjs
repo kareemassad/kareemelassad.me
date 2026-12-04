@@ -1,4 +1,5 @@
-import {createLeague} from './engine.mjs?v=9a469b449e9e';
+import {identifyTeam} from './identity.mjs?v=1f2a2f329ba6';
+import {createLeague} from './engine.mjs?v=1f2a2f329ba6';
 
 export function buildLeagueHistory(reports){
   const people=new Map(),games=[],seasons=[],seen=new Set();
@@ -41,4 +42,10 @@ export function headToHead(history,person,opponent){
   const biggestWin=meetings.filter(g=>g.score>g.against).sort((a,b)=>(b.score-b.against)-(a.score-a.against))[0]??null;
   const closeGames=meetings.filter(g=>Math.abs(g.score-g.against)<=500);
   return {w,l,t,pointsFor,pointsAgainst,meetings,averageMargin:meetings.length?(pointsFor-pointsAgainst)/meetings.length:null,closest,biggestWin,closeRecord:{w:closeGames.filter(g=>g.score>g.against).length,l:closeGames.filter(g=>g.score<g.against).length,t:closeGames.filter(g=>g.score===g.against).length}};
+}
+
+// Filter who is displayed. Keep every original game in the model.
+export function visibleHistoryManagers(model,currentReport,{activeOnly=false,fullSeasons=false}={}){
+  const activeIds=new Set(currentReport.teams.map(team=>identifyTeam(team,currentReport.season).personId));
+  return model.managers.filter(person=>(!activeOnly||activeIds.has(person.id))&&(!fullSeasons||person.seasons.length===model.seasons.length));
 }

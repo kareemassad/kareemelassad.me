@@ -1,5 +1,5 @@
-import currentOwners from './current-owners.mjs?v=9a469b449e9e';
-import {personForOwner} from './people.mjs?v=9a469b449e9e';
+import currentOwners from './current-owners.mjs?v=1f2a2f329ba6';
+import {personForOwner} from './people.mjs?v=1f2a2f329ba6';
 // Legacy current-season labels remain for callers without report context.
 export const MANAGERS={1:'Stefan',2:'Logan',3:'Kareem',4:'Michael',5:'Russell',6:'Evan',7:'George',8:'Alois',9:'Mason',10:'Rory'};
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

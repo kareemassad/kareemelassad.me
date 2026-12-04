@@ -1,4 +1,4 @@
-import {manager,esc} from './identity.mjs?v=9a469b449e9e';
+import {manager,esc} from './identity.mjs?v=1f2a2f329ba6';
 const fixed=v=>Number(v).toFixed(2);
 const difference=v=>Math.abs(v)<1e-9?'0.00':`${v>0?'+':'−'}${fixed(Math.abs(v))}`;
 export function mobileLuckWeeks(data,league){

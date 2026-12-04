@@ -1,0 +1,193 @@
+/* Shared report shell, controls, and data surfaces. */
+:root {
+  --paper: #f5f6f1;
+  --muted: #536159;
+  --report-gutter: clamp(16px, 2.5vw, 32px);
+  --report-radius: 10px;
+  --report-hover: #edf3e8;
+  --report-control-height: 44px;
+}
+
+body { padding-bottom: 0; }
+main { max-width: 1600px; padding: 0 var(--report-gutter) 28px; margin: 0 auto; }
+.report-section { scroll-margin-top: 220px; }
+body[data-season-pending]:not([data-view=history]) :is(.report-section,.view-controls) { display: none; }
+body[data-view=history] #season-loading { display: none; }
+h1, h2, h3 { text-wrap: balance; }
+input:focus-visible, summary:focus-visible { outline: 3px solid #a57831; outline-offset: 3px; }
+
+.topbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px;
+  position: relative;
+  max-width: none;
+  padding: 10px max(var(--report-gutter), calc((100vw - 1600px) / 2 + var(--report-gutter)));
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: none;
+}
+.topbar .brand { grid-column: 1; grid-row: 1; min-width: 0; font-size: 16px; letter-spacing: -.02em; }
+.topbar .brand > b { width: 36px; height: 36px; border-radius: 8px; }
+.topbar nav {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  position: static;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.topbar nav a { display: grid; place-items: center; min-height: 44px; padding: 8px 10px; border-radius: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.topbar nav a:hover { color: var(--green); background: var(--report-hover); }
+.topbar nav a[aria-current=page] { color: var(--green); background: #e6eddf; box-shadow: inset 0 -2px var(--green); }
+.topbar .header-actions { grid-column: 3; grid-row: 1; margin: 0; }
+
+.season-context, body[data-view=history] .season-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 14px 0;
+}
+.season-context .season-toolbar { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: auto; padding: 0; }
+.view-controls, .view-controls .controls, .history-filters, .history-filter-fields,
+.season-context .week-picker, .season-context #lineup-opponents-label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+.view-controls { justify-content: flex-end; min-width: 0; }
+.history-filters { gap: 8px 12px; }
+.season-context label { color: var(--muted); font-size: 13px; font-weight: 600; }
+.history-filter-fields label { display: flex; align-items: center; gap: 6px; }
+.history-manager-filter { display: flex; align-items: center; gap: 8px; }
+.checkbox-control { display: flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
+.checkbox-control input { width: 18px; height: 18px; accent-color: var(--green); flex: none; }
+#history-manager-count { color: var(--muted); font-size: 12px; margin: 0; }
+.season-context select {
+  appearance: none;
+  min-height: var(--report-control-height);
+  max-width: 100%;
+  padding: 8px 34px 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23536159' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 14px;
+  color: var(--ink);
+  line-height: 20px;
+  font-weight: 500;
+  font-size: 14px;
+}
+.season-context .button {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: white;
+  color: var(--green);
+  font-size: 13px;
+}
+.season-context .button:hover { background: var(--report-hover); }
+.trends-controls { gap: 8px 14px; }
+.trends-controls label { display: flex; align-items: center; gap: 6px; }
+.trends-controls select:disabled { background-color: var(--paper); color: var(--muted); cursor: default; }
+.trends-chart-heading { padding: 0 16px; gap: 10px; }
+.trends-chart-heading h1 { font-size: 21px; }
+.trends-chart-heading .chart-unit { display: block; margin: 5px 0 0; line-height: 1.4; color: var(--muted); }
+.trends-form { margin-top: 20px; }
+.trends-form-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 9px; }
+.trends-form-heading h2 { font-size: 18px; }
+.trends-form-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+.trend-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.trend-table th, .trend-table td { padding: 8px 14px; text-align: right; border-bottom: 1px solid var(--line); font-size: 14px; }
+.trend-table thead th { color: var(--muted); font-size: 12px; }
+.trend-table th:first-child { width: 42%; text-align: left; }
+.trend-table tbody tr:last-child > * { border-bottom: 0; }
+.trend-table tbody th { padding-block: 0; }
+.trend-table button { min-height: 44px; border: 0; border-radius: 5px; padding: 4px 0; color: var(--green); background: transparent; font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.trend-table button:hover { text-decoration: underline; }
+.trend-table tr:has(button[aria-pressed=true]) { background: var(--report-hover); }
+.trend-gain { color: #216c50; }
+.trend-loss { color: #9c492a; }
+
+.report-section > .panel:not(.chart-panel), .schedule-grid .panel, #history .panel, .chart-main { border: 1px solid var(--line); border-radius: var(--report-radius); box-shadow: none; }
+.report-section .table-scroll, #history .history-workspace .panel > .table-scroll { padding: 8px 12px; }
+#best .lineup-board { max-width: none; }
+.overview-table { width: 100%; border-collapse: collapse; }
+.overview-table, .history-standings, .luck-table, .best-table, .score-table { font-variant-numeric: tabular-nums; }
+.overview-table th, .overview-table td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.overview-table th:first-child { width: 42%; text-align: left; }
+.report-section :is(.overview-table,.history-standings,.luck-table,.best-table,.score-table) thead th { height: 42px; background: #fff; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.overview-table tbody button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: transparent; color: inherit; text-align: left; }
+.overview-rank { min-width: 17px; font-size: 12px; color: var(--muted); }
+.overview-table .identity-text > strong { font-size: 15px; }
+.luck-table .identity-text > strong { font-size: 15px; }
+.luck-table .identity-text > small { font-size: 11px !important; }
+.overview-table .identity-text > small { max-width: 280px; white-space: normal; overflow-wrap: anywhere; }
+.overview-table tbody tr, #luck-table-body tr, #history-standings tr[data-history-person], .history-luck-ranking > li { cursor: pointer; }
+.overview-table tbody tr:hover, .overview-table tbody tr:has(:focus-visible), #luck-table-body tr:hover, #luck-table-body tr:has(:focus-visible), #history-standings tr[data-history-person]:hover, #history-standings tr:has(:focus-visible), .history-luck-ranking > li:hover, .history-luck-ranking > li:has(:focus-visible) { background: var(--report-hover); }
+.history-luck-track::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid #738674; }
+#history { padding-top: 0; }
+#history .history-status:has(button[hidden]) { margin: 0; }
+#history-coverage { color: var(--muted); font-weight: 500; margin: 0 0 10px; }
+.score-key { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; }
+body[data-view=history] :is(#archive-note,#source-check,#source-note) { display: none; }
+.chart-title h3 { font-size: clamp(18px, 2vw, 24px); }
+
+@media (max-width: 900px) {
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
+  .topbar nav { grid-column: 1/-1; grid-row: 2; justify-content: flex-start; }
+  .topbar .header-actions { grid-column: 2; }
+}
+@media (max-width: 620px) {
+  .topbar nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .topbar nav a { padding-inline: 3px; font-size: 12px; }
+  .season-context .season-toolbar { flex-basis: 100%; }
+  .season-context .season-toolbar select { flex: 1; }
+  .view-controls, .history-filters { width: 100%; justify-content: flex-start; }
+  .history-filter-fields label { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .season-context select { font-size: 16px; }
+  .season-context:has(.trends-controls:not([hidden])) { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: end; }
+  .season-context:has(.trends-controls:not([hidden])) .season-toolbar { display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
+  .season-context:has(.trends-controls:not([hidden])) select { width: 100%; padding-inline: 8px 23px; background-position: right 6px center; }
+  .trends-controls:not([hidden]) { display: contents; }
+  .trends-controls label { display: grid; gap: 4px; min-width: 0; }
+  .trends-controls label:last-child { grid-column: 2; grid-row: 1; }
+  .trends-controls select { width: 100%; min-width: 0; }
+  .trends-chart-heading { padding: 0 8px; }
+  .trends-chart-heading h1 { font-size: 18px; }
+  .trend-table th, .trend-table td { padding-inline: 6px; font-size: 13px; }
+  .trend-table th:first-child { width: 34%; }
+  .report-section .table-scroll, #history .history-workspace .panel > .table-scroll { padding: 4px 8px; }
+  .overview-table { table-layout: fixed; }
+  .overview-table th:first-child { width: 42%; }
+  .overview-table th, .overview-table td { padding-inline: 5px; font-size: 13px; }
+  .overview-table tr > :last-child, .overview-table .manager-badge { display: none; }
+  .overview-table tbody button { gap: 4px; }
+  .overview-table .identity-text > strong { font-size: 14px; }
+  .overview-table .identity-text > small { font-size: 11px !important; }
+  #luck .luck-table tr > :is(:nth-child(2),:nth-child(3)) { display: table-cell; }
+  #luck .luck-table .luck-manager-column { width: 39%; }
+  #luck .luck-table :is(.luck-actual-column,.luck-expected-column,.luck-difference-column) { display: table-column; width: auto; }
+  #luck .luck-table th, #luck .luck-table td { padding-inline: 5px; }
+  #luck .luck-table tbody td { font-size: 13px; }
+  #luck .luck-table .luck-difference { display: block; text-align: right; }
+  #luck .luck-table .luck-delta-track { display: none; }
+  #luck .luck-table .identity-text > strong { font-size: 14px; }
+  #history .history-luck-calculation { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; }
+}
